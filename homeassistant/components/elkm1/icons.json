@@ -1,6 +1,9 @@
 {
   "entity": {
     "sensor": {
+      "chime_mode": {
+        "default": "mdi:bell"
+      },
       "panel": {
         "default": "mdi:home"
       }

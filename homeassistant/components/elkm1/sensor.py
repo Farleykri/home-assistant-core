@@ -2,9 +2,11 @@
 
 from typing import Any, override
 
-from elkm1_lib.const import ZoneType
+from elkm1_lib.areas import Area
+from elkm1_lib.const import ChimeMode, ZoneType
 from elkm1_lib.counters import Counter
 from elkm1_lib.elements import Element
+from elkm1_lib.elk import Elk
 from elkm1_lib.keypads import Keypad
 from elkm1_lib.panel import Panel
 from elkm1_lib.util import pretty_const
@@ -21,9 +23,16 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .entity import ElkAttachedEntity, ElkEntity, create_elk_entities
-from .models import ElkM1ConfigEntry
+from .models import ElkM1ConfigEntry, ELKM1Data
 
 UNDEFINED_TEMPERATURE = -40
+
+_CHIME_MODES = {
+    ChimeMode.OFF: "off",
+    ChimeMode.CHIME: "chime",
+    ChimeMode.VOICE: "voice",
+    ChimeMode.CHIMEANDVOICE: "chime_and_voice",
+}
 
 _DEVICE_CLASS_MAP: dict[ZoneType, SensorDeviceClass] = {
     ZoneType.TEMPERATURE: SensorDeviceClass.TEMPERATURE,
@@ -50,6 +59,7 @@ async def async_setup_entry(
     create_elk_entities(elk_data, elk.keypads, "keypad", ElkKeypad, entities)
     create_elk_entities(elk_data, [elk.panel], "panel", ElkPanel, entities)
     create_elk_entities(elk_data, elk.zones, "zone", ElkZone, entities)
+    create_elk_entities(elk_data, elk.areas, "area", ElkChimeMode, entities)
 
     async_add_entities(entities)
 
@@ -89,6 +99,37 @@ class ElkSensor(ElkAttachedEntity, SensorEntity):
         if not isinstance(self, ElkZone):
             raise HomeAssistantError("supported only on ElkM1 Zone sensors")
         self._element.trigger()
+
+
+class ElkChimeMode(ElkSensor):
+    """Representation of an Elk-M1 area's chime mode."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(_CHIME_MODES.values())
+    _attr_translation_key = "chime_mode"
+    _element: Area
+
+    def __init__(self, element: Area, elk: Elk, elk_data: ELKM1Data) -> None:
+        """Initialize the chime mode sensor."""
+        super().__init__(element, elk, elk_data)
+        self._unique_id += "_chime_mode"
+        del self._attr_name
+        self._attr_translation_placeholders = {"area": element.name}
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the area index."""
+        return self.initial_attrs()
+
+    @override
+    def _element_changed(self, element: Element, changeset: dict[str, Any]) -> None:
+        chime_mode = self._element.chime_mode
+        self._attr_native_value = (
+            _CHIME_MODES.get(ChimeMode(chime_mode[1]))
+            if chime_mode is not None
+            else None
+        )
 
 
 class ElkCounter(ElkSensor):

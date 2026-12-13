@@ -74,6 +74,17 @@
       "system_trouble": {
         "name": "System trouble"
       }
+    },
+    "sensor": {
+      "chime_mode": {
+        "name": "{area} chime mode",
+        "state": {
+          "chime": "Chime",
+          "chime_and_voice": "Chime and voice",
+          "off": "Off",
+          "voice": "Voice"
+        }
+      }
     }
   },
   "exceptions": {
