@@ -75,6 +75,32 @@
         "name": "System trouble"
       }
     },
+    "button": {
+      "cycle_chime": {
+        "name": "{keypad} cycle chime"
+      },
+      "f1": {
+        "name": "{keypad} F1"
+      },
+      "f2": {
+        "name": "{keypad} F2"
+      },
+      "f3": {
+        "name": "{keypad} F3"
+      },
+      "f4": {
+        "name": "{keypad} F4"
+      },
+      "f5": {
+        "name": "{keypad} F5"
+      },
+      "f6": {
+        "name": "{keypad} F6"
+      },
+      "silence_trouble": {
+        "name": "{keypad} silence trouble beeps"
+      }
+    },
     "sensor": {
       "chime_mode": {
         "name": "{area} chime mode",

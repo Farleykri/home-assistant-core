@@ -1,5 +1,31 @@
 {
   "entity": {
+    "button": {
+      "cycle_chime": {
+        "default": "mdi:bell-ring"
+      },
+      "f1": {
+        "default": "mdi:keyboard-f1"
+      },
+      "f2": {
+        "default": "mdi:keyboard-f2"
+      },
+      "f3": {
+        "default": "mdi:keyboard-f3"
+      },
+      "f4": {
+        "default": "mdi:keyboard-f4"
+      },
+      "f5": {
+        "default": "mdi:keyboard-f5"
+      },
+      "f6": {
+        "default": "mdi:keyboard-f6"
+      },
+      "silence_trouble": {
+        "default": "mdi:bell-off"
+      }
+    },
     "sensor": {
       "chime_mode": {
         "default": "mdi:bell"
