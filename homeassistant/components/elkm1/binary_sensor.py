@@ -4,14 +4,20 @@ from typing import Any, override
 
 from elkm1_lib.const import ZoneLogicalStatus, ZoneType
 from elkm1_lib.elements import Element
+from elkm1_lib.elk import Elk
+from elkm1_lib.panel import Panel
 from elkm1_lib.zones import Zone
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .entity import ElkAttachedEntity, ElkEntity
-from .models import ElkM1ConfigEntry
+from .entity import ElkAttachedEntity, ElkEntity, create_elk_entities
+from .models import ElkM1ConfigEntry, ELKM1Data
 
 
 async def async_setup_entry(
@@ -38,6 +44,10 @@ async def async_setup_entry(
 
         entities.append(ElkBinarySensor(element, elk, elk_data))
 
+    create_elk_entities(
+        elk_data, [elk.panel], "panel", ElkTroubleBinarySensor, entities
+    )
+
     async_add_entities(entities)
 
 
@@ -53,3 +63,36 @@ class ElkBinarySensor(ElkAttachedEntity, BinarySensorEntity):
         self._attr_is_on = bool(
             self._element.logical_status is not ZoneLogicalStatus.NORMAL
         )
+
+
+class ElkTroubleBinarySensor(ElkAttachedEntity, BinarySensorEntity):
+    """Representation of a panel system trouble indicator."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_translation_key = "system_trouble"
+    _element: Panel
+
+    def __init__(
+        self,
+        element: Panel,
+        elk: Elk,
+        elk_data: ELKM1Data,
+    ) -> None:
+        """Initialize the trouble indicator."""
+        super().__init__(element, elk, elk_data)
+        del self._attr_name
+        self._unique_id += "_system_trouble"
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the panel index and original trouble description."""
+        return {
+            **self.initial_attrs(),
+            "system_trouble_status": self._element.system_trouble_status,
+        }
+
+    @override
+    def _element_changed(self, element: Element, changeset: dict[str, Any]) -> None:
+        self._attr_is_on = bool(self._element.system_trouble_status)

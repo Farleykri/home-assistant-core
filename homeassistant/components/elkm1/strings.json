@@ -69,6 +69,13 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "system_trouble": {
+        "name": "System trouble"
+      }
+    }
+  },
   "exceptions": {
     "invalid_config_item": {
       "message": "Invalid configuration for {item}"
