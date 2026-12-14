@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from enum import Enum
+from functools import partial
 import logging
 from typing import Any, override
 
@@ -135,10 +136,23 @@ class ElkEntity(Entity):
         self._element_changed(element, changeset)
         self.async_write_ha_state()
 
+    @callback
+    def _connection_callback(self) -> None:
+        """Publish availability when the panel transport changes."""
+        self._element_callback(self._element, {})
+
     @override
     async def async_added_to_hass(self) -> None:
         """Register callback for ElkM1 changes and update entity state."""
         self._element.add_callback(self._element_callback)
+        self.async_on_remove(
+            lambda: self._element.remove_callback(self._element_callback)
+        )
+        for event in ("connected", "disconnected"):
+            self._elk.add_handler(event, self._connection_callback)
+            self.async_on_remove(
+                partial(self._elk.remove_handler, event, self._connection_callback)
+            )
         self._element_changed(self._element, {})
 
     @property
