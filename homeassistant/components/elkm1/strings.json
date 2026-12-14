@@ -71,8 +71,20 @@
   },
   "entity": {
     "binary_sensor": {
+      "ac_failure": {
+        "name": "AC failure"
+      },
+      "lost_transmitter": {
+        "name": "Lost transmitter"
+      },
+      "panel_battery_low": {
+        "name": "Panel battery"
+      },
       "system_trouble": {
         "name": "System trouble"
+      },
+      "transmitter_battery_low": {
+        "name": "Transmitter battery"
       }
     },
     "button": {
@@ -109,6 +121,14 @@
           "chime_and_voice": "Chime and voice",
           "off": "Off",
           "voice": "Voice"
+        }
+      },
+      "function_key_led": {
+        "name": "{keypad} F{function_key} LED",
+        "state": {
+          "blinking": "Blinking",
+          "off": "Off",
+          "on": "On"
         }
       }
     }

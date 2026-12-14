@@ -30,6 +30,14 @@
       "chime_mode": {
         "default": "mdi:bell"
       },
+      "function_key_led": {
+        "default": "mdi:led-outline",
+        "state": {
+          "blinking": "mdi:led-on",
+          "off": "mdi:led-off",
+          "on": "mdi:led-on"
+        }
+      },
       "panel": {
         "default": "mdi:home"
       }

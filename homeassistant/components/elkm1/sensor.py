@@ -1,9 +1,11 @@
 """Support for control of ElkM1 sensors."""
 
+from dataclasses import dataclass
+from functools import partial
 from typing import Any, override
 
 from elkm1_lib.areas import Area
-from elkm1_lib.const import ChimeMode, ZoneType
+from elkm1_lib.const import ChimeMode, KeypadLedState, ZoneType
 from elkm1_lib.counters import Counter
 from elkm1_lib.elements import Element
 from elkm1_lib.elk import Elk
@@ -15,6 +17,7 @@ from elkm1_lib.zones import Zone
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
+    SensorEntityDescription,
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory, UnitOfElectricPotential
@@ -33,6 +36,29 @@ _CHIME_MODES = {
     ChimeMode.VOICE: "voice",
     ChimeMode.CHIMEANDVOICE: "chime_and_voice",
 }
+
+_KEYPAD_LED_STATES = {
+    KeypadLedState.OFF: "off",
+    KeypadLedState.ON: "on",
+    KeypadLedState.BLINKING: "blinking",
+}
+
+
+@dataclass(frozen=True, kw_only=True)
+class ElkFunctionKeyLedDescription(SensorEntityDescription):
+    """Describe a keypad function-key LED."""
+
+    key_index: int
+
+
+KEYPAD_LED_DESCRIPTIONS = tuple(
+    ElkFunctionKeyLedDescription(
+        key=f"f{index + 1}_led",
+        translation_key="function_key_led",
+        key_index=index,
+    )
+    for index in range(6)
+)
 
 _DEVICE_CLASS_MAP: dict[ZoneType, SensorDeviceClass] = {
     ZoneType.TEMPERATURE: SensorDeviceClass.TEMPERATURE,
@@ -60,6 +86,14 @@ async def async_setup_entry(
     create_elk_entities(elk_data, [elk.panel], "panel", ElkPanel, entities)
     create_elk_entities(elk_data, elk.zones, "zone", ElkZone, entities)
     create_elk_entities(elk_data, elk.areas, "area", ElkChimeMode, entities)
+    for description in KEYPAD_LED_DESCRIPTIONS:
+        create_elk_entities(
+            elk_data,
+            elk.keypads,
+            "keypad",
+            partial(ElkFunctionKeyLed, description=description),
+            entities,
+        )
 
     async_add_entities(entities)
 
@@ -128,6 +162,54 @@ class ElkChimeMode(ElkSensor):
         self._attr_native_value = (
             _CHIME_MODES.get(ChimeMode(chime_mode[1]))
             if chime_mode is not None
+            else None
+        )
+
+
+class ElkFunctionKeyLed(ElkSensor):
+    """Representation of a keypad function-key LED."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_options = list(_KEYPAD_LED_STATES.values())
+    _element: Keypad
+    entity_description: ElkFunctionKeyLedDescription
+
+    def __init__(
+        self,
+        element: Keypad,
+        elk: Elk,
+        elk_data: ELKM1Data,
+        *,
+        description: ElkFunctionKeyLedDescription,
+    ) -> None:
+        """Initialize the function-key LED sensor."""
+        super().__init__(element, elk, elk_data)
+        self.entity_description = description
+        self._unique_id += f"_{description.key}"
+        del self._attr_name
+        self._attr_translation_placeholders = {
+            "keypad": element.name,
+            "function_key": str(description.key_index + 1),
+        }
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the keypad, area, and function-key indexes."""
+        return {
+            **self.initial_attrs(),
+            "area": self._element.area + 1,
+            "function_key": self.entity_description.key_index + 1,
+        }
+
+    @override
+    def _element_changed(self, element: Element, changeset: dict[str, Any]) -> None:
+        leds = self._element.function_key_leds
+        self._attr_native_value = (
+            _KEYPAD_LED_STATES[leds[self.entity_description.key_index]]
+            if leds is not None
             else None
         )
 
