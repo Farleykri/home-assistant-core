@@ -134,6 +134,18 @@
     }
   },
   "exceptions": {
+    "event_log_busy": {
+      "message": "A previous read of this log entry is still awaiting a response. Wait for that response or reconnect the integration before retrying."
+    },
+    "event_log_panel_not_found": {
+      "message": "No loaded Elk-M1 panel with prefix \"{prefix}\" is available."
+    },
+    "event_log_timeout": {
+      "message": "The panel did not return the requested event log entry in time."
+    },
+    "event_log_unavailable": {
+      "message": "Cannot read the event log while the panel is disconnected or remote programming is active."
+    },
     "invalid_config_item": {
       "message": "Invalid configuration for {item}"
     },
@@ -217,6 +229,24 @@
         }
       },
       "name": "Alarm display message"
+    },
+    "get_event_log": {
+      "description": "Reads stored event log entries from the Elk-M1 panel.",
+      "fields": {
+        "limit": {
+          "description": "Maximum entries to return, up to the oldest stored entry.",
+          "name": "Maximum entries"
+        },
+        "prefix": {
+          "description": "Prefix identifying the panel when multiple panels are configured.",
+          "name": "Prefix"
+        },
+        "start": {
+          "description": "First stored entry to read. Index 1 is the newest and index 511 is the oldest.",
+          "name": "Start index"
+        }
+      },
+      "name": "Get event log"
     },
     "sensor_counter_refresh": {
       "description": "Refreshes the value of a counter from the panel.",

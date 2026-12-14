@@ -4,6 +4,7 @@ from datetime import timedelta
 from enum import StrEnum
 
 from elkm1_lib.elk import Elk, Panel
+from elkm1_lib.event_log import EventLogBusyError
 import probatio
 
 from homeassistant.components.alarm_control_panel import (
@@ -11,10 +12,20 @@ from homeassistant.components.alarm_control_panel import (
 )
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
-from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.service import async_register_platform_entity_service
+from homeassistant.helpers.service import (
+    async_register_admin_service,
+    async_register_platform_entity_service,
+)
 from homeassistant.helpers.typing import VolDictType
 from homeassistant.util import dt as dt_util
 
@@ -31,6 +42,7 @@ class ElkM1Service(StrEnum):
     ALARM_ARM_NIGHT_INSTANT = "alarm_arm_night_instant"
     ALARM_ARM_VACATION = "alarm_arm_vacation"
     ALARM_DISPLAY_MESSAGE = "alarm_display_message"
+    GET_EVENT_LOG = "get_event_log"
     SET_TIME = "set_time"
     SPEAK_PHRASE = "speak_phrase"
     SPEAK_WORD = "speak_word"
@@ -54,6 +66,8 @@ class ElkM1ServiceArgument(StrEnum):
     NUMBER = "number"
     VALUE = "value"
     DURATION = "duration"
+    START = "start"
+    LIMIT = "limit"
 
 
 ELK_USER_CODE_SERVICE_SCHEMA: VolDictType = {
@@ -102,11 +116,25 @@ SET_TIME_SERVICE_SCHEMA = probatio.Schema(
     }
 )
 
+MAX_EVENT_LOG_INDEX = 511
+
+GET_EVENT_LOG_SERVICE_SCHEMA = probatio.Schema(
+    {
+        probatio.Optional(ElkM1ServiceArgument.PREFIX, default=""): cv.string,
+        probatio.Optional(ElkM1ServiceArgument.START, default=1): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=MAX_EVENT_LOG_INDEX)
+        ),
+        probatio.Optional(ElkM1ServiceArgument.LIMIT, default=20): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=MAX_EVENT_LOG_INDEX)
+        ),
+    }
+)
+
 
 def _find_elk_by_prefix(hass: HomeAssistant, prefix: str) -> Elk | None:
     """Search all config entries for a given prefix."""
     for entry in hass.config_entries.async_entries(DOMAIN):
-        if not entry.runtime_data:
+        if entry.state is not ConfigEntryState.LOADED:
             continue
         elk_data: ELKM1Data = entry.runtime_data
         if elk_data.prefix == prefix:
@@ -141,6 +169,47 @@ def _set_time_service(service: ServiceCall) -> None:
     _async_get_elk_panel(service).set_time(dt_util.now())
 
 
+async def _get_event_log_service(service: ServiceCall) -> ServiceResponse:
+    """Read a page of stored panel events without replaying live events."""
+    prefix = service.data[ElkM1ServiceArgument.PREFIX]
+    elk = _find_elk_by_prefix(service.hass, prefix)
+    if elk is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="event_log_panel_not_found",
+            translation_placeholders={"prefix": prefix},
+        )
+
+    start = service.data[ElkM1ServiceArgument.START]
+    try:
+        entries = await elk.async_get_event_log(
+            start=start, limit=service.data[ElkM1ServiceArgument.LIMIT]
+        )
+    except ConnectionError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="event_log_unavailable"
+        ) from err
+    except TimeoutError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="event_log_timeout"
+        ) from err
+    except EventLogBusyError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="event_log_busy"
+        ) from err
+
+    count = len(entries)
+    next_index = start + count
+    return {
+        "entries": entries,
+        "start": start,
+        "count": count,
+        "next_index": next_index
+        if entries and next_index <= MAX_EVENT_LOG_INDEX
+        else None,
+    }
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Create ElkM1 services."""
@@ -153,6 +222,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, ElkM1Service.SET_TIME, _set_time_service, SET_TIME_SERVICE_SCHEMA
+    )
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        ElkM1Service.GET_EVENT_LOG,
+        _get_event_log_service,
+        GET_EVENT_LOG_SERVICE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )
 
     for service_name, func in (

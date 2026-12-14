@@ -98,6 +98,28 @@ set_time:
       selector:
         text:
 
+get_event_log:
+  fields:
+    prefix:
+      example: gatehouse
+      default: ""
+      selector:
+        text:
+    start:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 511
+          mode: box
+    limit:
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 511
+          mode: box
+
 speak_phrase:
   fields:
     number:

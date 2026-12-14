@@ -62,6 +62,9 @@
     "alarm_display_message": {
       "service": "mdi:message-alert"
     },
+    "get_event_log": {
+      "service": "mdi:history"
+    },
     "sensor_counter_refresh": {
       "service": "mdi:refresh"
     },
